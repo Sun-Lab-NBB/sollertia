@@ -375,8 +375,16 @@ The acquisition assets start and stop in sequence around the session, so the hea
 holds the teardown span. Later idle spans stay in place, because a paused session also returns to idle. A session that
 never leaves idle keeps its head, and a session with no runtime-state entry keeps its tail.
 
-`elapsed_minutes` is measured from the first sample of the unclipped reference clock, which already runs during
-setup, so the first row of an assembled feather carries an `elapsed_minutes` value above zero.
+After dropping the rows, the clip rebases the two columns that count from the start of their source logs, which run
+through setup, on the first retained row:
+
+- **`water_uL`.** The first retained value is subtracted, so the total excludes the water dispensed during setup.
+- **`elapsed_minutes`.** Recomputed from `time_us` relative to the first retained row and rounded to two decimals, so it
+  starts at 0.
+
+Every per-sample increment stays unchanged, so the reward classification is unaffected. `distance_cm` is not rebased,
+because the wheel stays locked until the session starts, and `frame` keeps its original numbering so that it still
+addresses the recording's frames.
 
 ---
 
@@ -481,6 +489,8 @@ Assembly claims:
       concatenated frame, with sentinels cue 255, trial 65535, and trial_type "undefined"
 - [ ] clip_to_session_bounds stated as running last on both paths, head at the first non-idle system state and tail
       at the last runtime-state entry
+- [ ] The clip's rebase stated as covering water_uL and elapsed_minutes only, with distance_cm and frame left as
+      recorded
 - [ ] Behavior column order quoted exactly
 - [ ] A newly emitted column was placed in the one sub-assembler its DatasetColumn group names, and a behavior
       column also joined final_columns, whose closing select drops what the list omits
