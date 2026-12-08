@@ -38,6 +38,28 @@ templates directory used by `sollertia-shared-assets`.
 
 ---
 
+## Agent requirements
+
+Every operation covered by a `sollertia-shared-assets` MCP tool MUST go through that tool. The `slsa` CLI refuses an AI
+agent's call to every command that an MCP tool replaces, so the command line belongs to the user. `/cli-reference`
+documents the single-call override, which is reserved for a server that `/assets-mcp-environment-setup` cannot restore.
+
+The tools below carry this plugin's core work, and the skill named beside each job owns its parameters and its workflow.
+
+| Job                                  | Tools                                                                                                           | Owning skill                |
+|--------------------------------------|-----------------------------------------------------------------------------------------------------------------|-----------------------------|
+| Configure this host's platform paths | `set_working_directory_tool`, `set_data_root_tool`, `set_task_templates_directory_tool`, `set_credentials_tool` | This skill                  |
+| Survey and create projects           | `get_data_root_overview_tool`, `create_project_tool`                                                            | `/project-hierarchy`        |
+| Discover and filter sessions         | `filter_sessions_tool`                                                                                          | `/session-discovery`        |
+| Author experiment configurations     | `create_experiment_from_vr_template_tool`, `write_experiment_configuration_tool`                                | `/experiment-configuration` |
+| Read and validate session records    | `inspect_sessions_tool`, `read_session_data_tool`                                                               | `/session-data`             |
+
+Claude Code may defer MCP tools behind ToolSearch when many servers are installed, so a tool named above can be absent
+from your tool list. Load it by name through ToolSearch before concluding that the server is down, and invoke
+`/assets-mcp-environment-setup` only when the search finds no `sollertia-shared-assets` tool.
+
+---
+
 ## What lives in the working directory
 
 The Sollertia working directory is the cache root for **host-machine-local** configuration state. It is distinct from

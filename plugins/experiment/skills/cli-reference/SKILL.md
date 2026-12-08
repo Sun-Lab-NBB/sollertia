@@ -57,6 +57,12 @@ server at all, and four agnostic tools have no command, so the two surfaces are 
 
 The agnostic `sle` surface addresses this machine only.
 
+Every operation covered by an MCP tool MUST go through that tool. The CLI refuses an AI agent's call to the matching
+command with a PermissionError that names the replacing tools, before the command does any work. Help requests and the
+commands that map to no MCP tool run for every caller. Prefix a single call with `ATARAXIS_AGENT_CLI=1`, as in
+`ATARAXIS_AGENT_CLI=1 sle get zaber`, only when the user explicitly instructs you to use the CLI or
+`/experiment-mcp-environment-setup` is unable to restore the server.
+
 ---
 
 ## Command surface
@@ -182,14 +188,11 @@ line format is the one `video:cli-reference` documents for `axvs check devices`,
 inside each group, so it is never a camera index. Read `index=` instead. An OpenCV group is preceded by a warning that
 the interface resolves no model and no serial number, which recommends `axvs run` for mapping indices to hardware.
 
-`discover_camera_ids` returns the OpenCV cameras alone where the GenICam runtime is absent, which is every Intel Mac and
-every macOS host running Python 3.14. Both `axvs check devices` and `sle get cameras` name that case with their own
-`Harvesters camera discovery skipped.` line, so the two commands agree here. `sle get cameras` distinguishes the third
-and fourth causes too, a present runtime with no configured CTI file and a configured path that no longer loads, both of
-which `check_cti_file()` reports as `None`. That branch prints `Harvesters camera discovery skipped. No GenTL Producer
-interface (.cti) file is configured.` and names `axvs cti set` and `AXVS_CTI_PATH` as the remedies. The `No
-Harvesters-compatible cameras discovered.` warning therefore reaches the operator only for a genuinely empty GenTL bus,
-so read it as that answer rather than as an ambiguous one.
+An empty Harvesters group has three causes, and `sle get cameras` names each one. An unconfigured CTI file and a
+configured path that no longer loads both make `check_cti_file()` return `None`, so that branch prints `Harvesters
+camera discovery skipped. No GenTL Producer interface (.cti) file is configured.` and names `axvs cti set` and
+`AXVS_CTI_PATH` as the remedies. The `No Harvesters-compatible cameras discovered.` warning therefore reaches the
+operator only for a genuinely empty GenTL bus.
 
 ### `sle get controllers`
 
@@ -345,5 +348,4 @@ Handing a user a CLI command, reader-judged:
 - [ ] Printed the command for the user instead of running it
 - [ ] Confirmed no acquisition session is running before recommending a command that opens serial ports
 - [ ] Asked for the terminal output pasted verbatim, since no agnostic command prints machine-readable output
-- [ ] Named axvs check devices instead when the absent GenICam runtime had to be distinguished
 ```

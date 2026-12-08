@@ -51,6 +51,13 @@ The `slf` CLI is not only the human path but also the remote execution substrate
 every prepared job back into a one-unit `slf` command line, and `orchestration/remote.py::_submit_ordered_jobs` joins
 that argv into the SBATCH script, so read a rendered job script as this reference documents it.
 
+Every operation covered by an MCP tool MUST go through that tool. The CLI refuses an AI agent's call to the matching
+command with a PermissionError that names the replacing tools, before the command does any work. Help requests and the
+commands that map to no MCP tool run for every caller, as do the rendered job commands, which run on the compute server
+outside any agent session. Prefix a single call with `ATARAXIS_AGENT_CLI=1`, as in `ATARAXIS_AGENT_CLI=1 slf server
+print`, only when the user explicitly instructs you to use the CLI or `/forging-mcp-environment-setup` is unable to
+restore the server.
+
 ---
 
 ## Command surface

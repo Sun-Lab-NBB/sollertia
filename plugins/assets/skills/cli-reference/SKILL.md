@@ -57,6 +57,12 @@ directory, reports what is configured, and starts the MCP server. Every authorin
 operation the plugin performs lives on the MCP server, so a question about reading or writing any record is answered by
 the owning skill rather than by this one.
 
+Every operation covered by an MCP tool MUST go through that tool. The CLI refuses an AI agent's call to the matching
+command with a PermissionError that names the replacing tools, before the command does any work. Help requests and the
+commands that map to no MCP tool run for every caller. Prefix a single call with `ATARAXIS_AGENT_CLI=1`, as in
+`ATARAXIS_AGENT_CLI=1 slsa get directory`, only when the user explicitly instructs you to use the CLI or
+`/assets-mcp-environment-setup` is unable to restore the server.
+
 ---
 
 ## Command surface

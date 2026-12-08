@@ -217,8 +217,10 @@ Alternatively, run `/plugin`, open the **Discover** tab, and select the plugins 
 ***Note,*** installing the `assets`, `experiment`, or `forging` plugin automatically registers its bundled MCP server,
 started via `slsa mcp`, `sle mcp`, and `slf mcp` respectively. No manual edits to `~/.claude.json` are required. When a
 plugin is enabled mid-session, run `/reload-plugins` to connect its MCP server. The matching pip package must also be
-installed in the Python environment active when Claude Code starts, since the server launches through the `slsa`,
-`sle`, or `slf` command and fails to start without it.
+installed in the Python environment active when Claude Code starts, since the server launches through the `slsa`, `sle`,
+or `slf` command and fails to start without it. Each of these plugins also runs a session-start hook that tells the
+agent to work through its MCP tools, because the `slsa`, `sle`, and `slf` commands refuse an AI agent's call to any
+command that an MCP tool replaces.
 
 Most Sollertia skills are deliberately **not** user-invocable. They encode background conventions and domain knowledge
 that AI coding agents pick up automatically whenever a task matches the skill's description, so there is nothing to

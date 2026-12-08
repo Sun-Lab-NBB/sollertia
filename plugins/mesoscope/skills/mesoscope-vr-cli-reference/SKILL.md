@@ -69,6 +69,12 @@ Your own path for everything that has an MCP equivalent is the MCP tool. Reach f
 `migrate_animal_tool` rather than printing the paired command, and print a command line only for a surface no tool
 covers, or after the server is confirmed unrecoverable.
 
+The CLI refuses an AI agent's call to every command that maps to an MCP tool, with a PermissionError that names the
+replacing tools, before the command does any work. Help requests and the commands that map to no MCP tool pass the
+guard, and the rule above still forbids running the hardware commands. Prefix a single call with `ATARAXIS_AGENT_CLI=1`,
+as in `ATARAXIS_AGENT_CLI=1 sle mesoscope check-mounts`, only when the user explicitly instructs you to use the CLI or
+`/experiment-mcp-environment-setup` is unable to restore the server.
+
 ---
 
 ## Command surface
