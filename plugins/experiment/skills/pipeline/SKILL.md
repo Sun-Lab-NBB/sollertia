@@ -38,6 +38,30 @@ detailed tool usage, parameter reference, and troubleshooting.
 
 ---
 
+## Agent requirements
+
+Every operation covered by a `sollertia-experiment` MCP tool MUST go through that tool. The `sle` CLI refuses an AI
+agent's call to every command that an MCP tool replaces, so the command line belongs to the user. `/cli-reference`
+documents the single-call override, which is reserved for a server that `/experiment-mcp-environment-setup` cannot
+restore.
+
+The tools below carry this plugin's core work, and the skill named beside each job owns its parameters and its workflow.
+
+| Job                                    | Tools                                                                                                  | Owning skill                |
+|----------------------------------------|--------------------------------------------------------------------------------------------------------|-----------------------------|
+| Discover the acquisition PC's hardware | `get_zaber_devices_tool`, `check_unity_bridge_tool`                                                    | `/acquisition-system-setup` |
+| Read and set Zaber device settings     | `get_zaber_device_settings_tool`, `set_zaber_device_setting_tool`, `validate_zaber_configuration_tool` | `/acquisition-system-setup` |
+| Verify a host is ready for a session   | The active system's check tools                                                                        | `/system-health-check`      |
+| Manage sessions after acquisition      | `preprocess_session_tool`, `delete_session_tool`, `migrate_animal_tool`                                | `/data-management`          |
+
+Acquisition sessions have no tool, because the experimenter runs them at the rig.
+
+Claude Code may defer MCP tools behind ToolSearch when many servers are installed, so a tool named above can be absent
+from your tool list. Load it by name through ToolSearch before concluding that the server is down, and invoke
+`/experiment-mcp-environment-setup` only when the search finds no `sollertia-experiment` tool.
+
+---
+
 ## The configuration-time / runtime split
 
 The Sollertia platform inherits the ataraxis principle: AI assistance operates at configuration time, and runtime

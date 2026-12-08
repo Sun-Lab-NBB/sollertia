@@ -48,6 +48,30 @@ documented in the `## Response contract` section of `/forging-mcp-environment-se
 
 ---
 
+## Agent requirements
+
+Every operation covered by a `sollertia-forgery` MCP tool MUST go through that tool. The `slf` CLI refuses an AI agent's
+call to every command that an MCP tool replaces, so the command line belongs to the user. `/cli-reference` documents the
+single-call override, which is reserved for a server that `/forging-mcp-environment-setup` cannot restore.
+
+The tools below carry this plugin's core work, and the skill named beside each job owns its parameters and its workflow.
+
+| Job                                         | Tools                                                                                | Owning skill            |
+|---------------------------------------------|--------------------------------------------------------------------------------------|-------------------------|
+| Plan what jobs will cost                    | `plan_session_jobs_tool`, `plan_dataset_jobs_tool`, `generate_project_plan_tool`     | `/job-planning`         |
+| Run a processing or forging batch           | `prepare_batch_tool`, then `execute_jobs_tool`                                       | `/batch-processing`     |
+| Monitor, cancel, or rerun a batch           | `get_processing_status_tool`, `cancel_processing_tool`, `reset_processing_jobs_tool` | `/batch-processing`     |
+| Define a dataset and snapshot its job state | `define_forging_dataset_tool`, `generate_dataset_state_tool`                         | `/dataset-definition`   |
+| Snapshot a project's state                  | `generate_project_manifest_tool`                                                     | `/project-state`        |
+| Configure the compute server                | `write_server_configuration_tool`                                                    | `/server-configuration` |
+| Query the compute server                    | `discover_remote_project_tool`, `read_scheduler_jobs_tool`                           | `/remote-execution`     |
+
+Claude Code may defer MCP tools behind ToolSearch when many servers are installed, so a tool named above can be absent
+from your tool list. Load it by name through ToolSearch before concluding that the server is down, and invoke
+`/forging-mcp-environment-setup` only when the search finds no `sollertia-forgery` tool.
+
+---
+
 ## The local and remote split
 
 Choose the host before planning, because every unit path, every artifact read, and every monitoring surface changes
@@ -336,7 +360,7 @@ Every other entry resolves inside the sollertia marketplace.
 | Understand the single-recording two-photon stages        | `cindra:single-recording-processing`            |
 | Add a pipeline, a stage, or a registry donation          | `/library-extension`                            |
 | Decide where a concern belongs in this library           | `/data-processing-design`                       |
-| Run a command by hand while the MCP server is down       | `/cli-reference`                                |
+| Give the user a command while the MCP server is down     | `/cli-reference`                                |
 | Restore the `slf mcp` connection                         | `/forging-mcp-environment-setup`                |
 
 ---
