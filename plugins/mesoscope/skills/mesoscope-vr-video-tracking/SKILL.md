@@ -54,7 +54,7 @@ consumer, and the two live in different libraries.
   `/mesoscope-vr-processing-schema`.
 - The per-session-type assembly dispatch that chooses the reference clock and concatenates the sub-datasets. Owned
   by `/mesoscope-vr-dataset-assembly`.
-- The mesoscope fluorescence clock that serves as the experiment-session reference time. Owned by
+- The mesoscope fluorescence clock that serves as the reference time of an experiment session with imaging. Owned by
   `/mesoscope-vr-fluorescence-alignment`.
 - The `_ASSEMBLY_GEOMETRY_REGISTRY` and `_ASSEMBLY_SOURCE_REGISTRY` sizing donations that call
   `resolve_reference_clock_samples` and `count_camera_source_samples`. Owned by `forging:data-processing-design`.
@@ -353,9 +353,9 @@ rather than failing assembly.
 
 ## The slowest-camera reference clock
 
-`resolve_slowest_camera_clock(video_data_path)` supplies the assembly reference clock for training sessions.
-Experiment sessions use the mesoscope fluorescence clock instead, so this resolver is reached only from
-`assemble_training_dataset`.
+`resolve_slowest_camera_clock(video_data_path)` supplies the assembly reference clock for training sessions and for
+experiment sessions without imaging. It is reached from `assemble_training_dataset` and from
+`_assemble_behavior_experiment_dataset`, while an experiment session with imaging uses the mesoscope fluorescence clock.
 
 For each camera source with a present timestamp feather, it requires at least `_MINIMUM_CLOCK_FRAMES`, which is two, and
 computes `duration_seconds` from the first and last timestamps. Both endpoints are pulled one at a time through a
@@ -371,9 +371,8 @@ samples between its frames. On success the resolver echoes
 qualifies it raises `FileNotFoundError`:
 
 ```text
-Unable to resolve the reference clock for the training session. No camera timestamp feather with at least two frames
-spanning a positive duration was found under '{video_data_path}', so no camera clock can serve as the assembly
-reference clock.
+Unable to resolve the reference clock for the session. No camera timestamp feather with at least two frames spanning a
+positive duration was found under '{video_data_path}', so no camera clock can serve as the assembly reference clock.
 ```
 
 ---
@@ -389,7 +388,7 @@ the sollertia marketplace.
 | `/mesoscope-vr`                        | Producer: owns the acquisition-side `video_tracking` section and the `slvt infer` call      |
 | `/mesoscope-vr-processing-schema`      | Owns the `VideoDataFiles` filename roster and the `DatasetColumn` rows these columns become |
 | `/mesoscope-vr-dataset-assembly`       | Downstream: calls the assembly-side `video_dataset.py` pair and chooses the reference clock |
-| `/mesoscope-vr-fluorescence-alignment` | Owns the mesoscope fluorescence clock used as the experiment-session reference time         |
+| `/mesoscope-vr-fluorescence-alignment` | Owns the mesoscope fluorescence clock used as the reference time of a session with imaging  |
 | `forging:batch-processing`             | Owns the video pipeline jobs, including the tracking job that invokes this donation         |
 | `forging:processing-results`           | Owns the processed-data layout in which these feathers are located                          |
 | `forging:processing-input-format`      | Owns the raw-data prerequisites, including the camera_data directory this pass reads        |
@@ -428,5 +427,5 @@ Video sub-dataset:
       value as linear float32
 - [ ] A row-count mismatch was reported against the named timestamp feather rather than silently trimmed
 - [ ] An empty video dataset was read as a session processed without video, not as an assembly failure
-- [ ] The slowest-camera clock was cited only for training sessions
+- [ ] The slowest-camera clock was cited only for training sessions and experiment sessions without imaging
 ```

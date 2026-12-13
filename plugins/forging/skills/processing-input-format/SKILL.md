@@ -235,13 +235,15 @@ find the session's raw imaging directory, which is cindra's input. The directory
 hierarchy are donated per system.
 
 Two conditions gate the run, and each raises `FileNotFoundError` naming the resolved directory. The directory must
-exist, otherwise the session has no calcium-imaging data to process. The tree beneath it must carry a
-`cindra_parameters.json` file (`cindra.PARAMETERS_FILENAME`), found with `discover_marker_files`. Every system that
-produces two-photon data must write it into that directory before the session reaches this library, so the cindra
-pipeline can recover the recording's acquisition metadata. On Mesoscope-VR the writer is preprocessing rather than the
-acquisition runtime, so a session that has not been preprocessed carries no parameters file, and
-`experiment:data-management` owns that step. The pipeline's `FileNotFoundError` message phrases that requirement as
-writing the file at acquisition time.
+exist, and the tree beneath it must carry a `cindra_parameters.json` file (`cindra.PARAMETERS_FILENAME`), found with
+`discover_marker_files`. Every system that produces two-photon data must write it into that directory before the session
+reaches this library, so the cindra pipeline can recover the recording's acquisition metadata. On Mesoscope-VR the
+writer is preprocessing, so a session that has not been preprocessed carries no parameters file, and
+`experiment:data-management` owns that step. The parameters-file error phrases that requirement as writing the file at
+acquisition time. Both errors add that a session that recorded no imaging needs no two-photon processing and joins
+datasets without that pipeline, as `/dataset-definition` documents. An unprimed session, whose cindra output holds no
+copy of the acquisition parameters, recorded no imaging when it fails either condition. A primed session that fails
+either condition is broken, and admission still requires the two-photon pipeline for it.
 
 The session's cindra configuration is materialized by this pipeline rather than supplied. `_resolve_configuration` takes
 the configuration the donated resolver returns, overrides exactly three fields on it, the data path, the output path,
@@ -429,6 +431,8 @@ Input readiness (checked per pipeline before a batch is prepared):
 - [ ] video: every camera whose timestamps are needed resolves exactly one log archive
 - [ ] video: every camera whose motion energy is needed carries its recording under camera_data
 - [ ] two_photon: the located raw imaging directory exists and its tree carries cindra_parameters.json
+- [ ] two_photon: an unprimed session that fails either condition was left out, since it recorded no imaging, and a
+      primed one that fails was repaired, since admission still requires two_photon for it
 - [ ] forging: every session in the dataset cleared verify_session_admissibility for its recorded type
 - [ ] forging: every animal tracked across recordings has its source sessions on this machine
 - [ ] A job in a universe but absent from the possible subset was read as unsupported input, not as a failure

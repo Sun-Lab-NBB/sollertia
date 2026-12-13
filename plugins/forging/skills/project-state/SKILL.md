@@ -366,6 +366,7 @@ the tracker holds no entry under the `manifest_generation` identifier. Every oth
 | `error_message` is absent from a listed job              | That job recorded no failure, so the artifact column is null for that row |
 | `total_jobs` is `0` immediately after a generation       | No session in the project carries a tracker holding any job               |
 | A pipeline column is `0` while its jobs read `SUCCEEDED` | The snapshot predates the last job retiring                               |
+| `two_photon` is `0` for a session without imaging        | The session needs no two-photon processing and joins a dataset without it |
 | A remote read reports a path under `remote_state`        | The read mirrored the server's artifacts onto this machine and read those |
 
 ### Remote reads and the mirror
