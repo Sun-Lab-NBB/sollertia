@@ -42,7 +42,7 @@ The column-roster enum definitions themselves (`DatasetColumn`, `BehaviorDataFil
 - Which session type makes `vr_configuration.yaml` a required artifact of a forged Mesoscope-VR dataset
 
 **Does not cover:**
-- The fluorescence sub-dataset and the experiment path's reference clock. Owned by
+- The fluorescence sub-dataset and the reference clock of an experiment session with imaging. Owned by
   `/mesoscope-vr-fluorescence-alignment`.
 - The video sub-dataset, the camera clock resolver, and the pupil-tracking pass that feeds them. Owned by
   `/mesoscope-vr-video-tracking`.
@@ -89,12 +89,14 @@ that must have completed before a session of that type may join a forged dataset
 | `LICK_TRAINING`        | `"lick training"`        | `CHECKSUM`, `RUNTIME`, `MICROCONTROLLER`, `VIDEO`               |
 | `WINDOW_CHECKING`      | `"window checking"`      | absent from the mapping, so the session type joins no dataset   |
 
-A training session records no imaging, so the two-photon pipeline is absent from its requirement. The mapping declares
-pipelines rather than source counts because every pipeline resolves its own job universe from the acquisition manifests,
-so a completed tracker already means every source the session recorded was processed.
+A training session records no imaging, so the two-photon pipeline is absent from its requirement. An experiment session
+recorded no imaging either when cindra resolves no recording from its raw imaging directory or its cindra output, so the
+gate drops `TWO_PHOTON` from that session's requirement alone. The mapping declares pipelines because each pipeline's
+job universe covers every source the session recorded, so a completed tracker already means every source was processed.
 
-The agnostic gate that reads this mapping, and the two `ValueError` messages it raises for an inadmissible session type
-and for outstanding pipelines, are owned by `forging:dataset-definition`.
+`forging:dataset-definition` owns the agnostic gate that reads this mapping, its two `ValueError` messages for an
+inadmissible session type and for outstanding pipelines, and the refusal of an animal holding experiment sessions both
+with and without imaging.
 
 ---
 
@@ -103,11 +105,11 @@ and for outstanding pipelines, are owned by `forging:dataset-definition`.
 `assemble_mesoscope_session(source_session_path, output_path, dataset_name)` loads the session with `SessionData.load`
 and routes on `session.session_type`.
 
-| Session type                                              | Routed to                                               | `dataset_name` forwarded                              |
-|-----------------------------------------------------------|---------------------------------------------------------|-------------------------------------------------------|
-| `SessionTypes.MESOSCOPE_EXPERIMENT`                       | `assemble_experiment_dataset` (`experiment_dataset.py`) | yes, it resolves the cindra multi-recording directory |
-| `SessionTypes.RUN_TRAINING`, `SessionTypes.LICK_TRAINING` | `assemble_training_dataset` (`training_dataset.py`)     | no                                                    |
-| any other session type                                    | nothing, a `ValueError` is raised                       | not applicable                                        |
+| Session type                                              | Routed to                                               | `dataset_name` forwarded                                                        |
+|-----------------------------------------------------------|---------------------------------------------------------|---------------------------------------------------------------------------------|
+| `SessionTypes.MESOSCOPE_EXPERIMENT`                       | `assemble_experiment_dataset` (`experiment_dataset.py`) | yes, it resolves the cindra multi-recording directory of a session with imaging |
+| `SessionTypes.RUN_TRAINING`, `SessionTypes.LICK_TRAINING` | `assemble_training_dataset` (`training_dataset.py`)     | no                                                                              |
+| any other session type                                    | nothing, a `ValueError` is raised                       | not applicable                                                                  |
 
 The two training types are held in `_TRAINING_SESSION_TYPES`. The rejection message names the session directory, the
 rejected type, and the supported set `"lick training, mesoscope experiment, run training"`, which is built by sorting
@@ -120,9 +122,10 @@ the three routed values.
 `assemble_experiment_dataset(source_session_path, output_path, dataset_name)` writes one `data.feather` and runs these
 steps in order:
 
-1. **Pre-flight.** Three `is_dir()` checks, each raising `FileNotFoundError` that names the missing directory and the
-   tracker it should contain: `processed_data.microcontroller_data_path` (`ProcessingTrackers.MICROCONTROLLER`),
-   `processed_data.runtime_data_path` (`ProcessingTrackers.RUNTIME`), and `processed_data.cindra_data_path`
+1. **Pre-flight.** Two `is_dir()` checks, each raising `FileNotFoundError` that names the missing directory and the
+   tracker it should contain: `processed_data.microcontroller_data_path` (`ProcessingTrackers.MICROCONTROLLER`) and
+   `processed_data.runtime_data_path` (`ProcessingTrackers.RUNTIME`). A session that recorded no imaging then leaves for
+   the branch below. For every other session, a third check covers `processed_data.cindra_data_path`
    (`ProcessingTrackers.TWO_PHOTON`). They run before any expensive work.
 2. **Multi-recording resolution.** `multi_recording_dataset_name(animal_id, dataset_name)` returns
    `f"{animal_id}_{dataset_name}"`, and cindra's own `resolve_dataset_path` turns that name into the multiday
@@ -140,6 +143,15 @@ steps in order:
    reference clock's height, so one that drifts off that clock raises rather than being padded.
 7. **Mask, clip, write.** `mask_non_run_experiment_data`, then `clip_to_session_bounds`, then
    `result.write_ipc(file=output_path)`.
+
+### Experiment sessions without imaging
+
+When cindra resolves no recording for the session, `assemble_experiment_dataset` hands it to the private
+`_assemble_behavior_experiment_dataset`, so no cindra output is read. That branch resolves the slowest camera's clock as
+the training path does, then assembles the behavior sub-dataset. The runtime sub-dataset, built with the experiment
+configuration, and the video sub-dataset follow on the same clock. The branch stacks `[behavior, runtime]`, appends the
+video frame when it has columns, then masks, clips, and writes as step 7 does. `/mesoscope-vr-imaging-configuration`
+documents why such a session resolves no multi-recording configuration.
 
 ---
 
@@ -168,11 +180,12 @@ produces none of the runtime columns that masking rewrites.
 
 | Session type                | Reference clock                                                                   | Produced by                                  |
 |-----------------------------|-----------------------------------------------------------------------------------|----------------------------------------------|
-| mesoscope experiment        | the fluorescence sub-dataset's `time_us`, one sample per acquired mesoscope frame | `mesoscope_vr/two_photon_dataset.py`         |
+| experiment with imaging     | the fluorescence sub-dataset's `time_us`, one sample per acquired mesoscope frame | `mesoscope_vr/two_photon_dataset.py`         |
+| experiment without imaging  | the slowest camera's frame timestamps, verbatim                                   | `video_dataset.resolve_slowest_camera_clock` |
 | run training, lick training | the slowest camera's frame timestamps, verbatim                                   | `video_dataset.resolve_slowest_camera_clock` |
 
 Both clocks are `uint64` NumPy arrays of microsecond timestamps, and every sub-dataset a path assembles is aligned onto
-the clock that path resolved. The slowest camera is chosen for training sessions because every other source
+the clock that path resolved. The slowest camera is chosen for every session without imaging because every other source
 interpolates onto its coarser grid without inventing samples between its frames.
 
 `interpolate_data` from `ataraxis-data-structures` aligns the discrete sources by nearest-previous (step) interpolation
@@ -276,9 +289,10 @@ reward
 system_state
 ```
 
-The experiment path passes `drop_time_columns=True`, which removes `time_us` and `elapsed_minutes` (the `_TIME_COLUMNS`
-frozen set) from the selection before the frame is returned, because the fluorescence half already supplies the time
-axis. The training path leaves the `False` default in place, so both time columns survive into the assembled feather.
+For a session with imaging, the experiment path passes `drop_time_columns=True`, which removes `time_us` and
+`elapsed_minutes` (the `_TIME_COLUMNS` frozen set) from the selection before the frame is returned, because the
+fluorescence half already supplies the time axis. The branch for a session without imaging and the training path pass
+`False`, so both time columns survive into the assembled feather.
 
 ---
 
@@ -340,10 +354,10 @@ Each guidance source value is cast to `uint8` before interpolation.
 ## Sentinel masking
 
 `mask_non_run_experiment_data` is public, is exported from `runtime_dataset.py`, and is called from
-`assemble_experiment_dataset` over the horizontally concatenated frame. It has to run there because only the
-concatenated frame carries `system_state`, which the behavior half contributes. Where `system_state` is `idle` or
-`rest`, the runtime columns are not meaningful and are replaced with sentinels that sit outside every legitimate value
-range:
+`assemble_experiment_dataset` and `_assemble_behavior_experiment_dataset` over the horizontally concatenated frame. It
+has to run there because only the concatenated frame carries `system_state`, which the behavior half contributes. Where
+`system_state` is `idle` or `rest`, the runtime columns are not meaningful and are replaced with sentinels that sit
+outside every legitimate value range:
 
 | Column       | Masked value  | Sentinel rationale                                                                  |
 |--------------|---------------|-------------------------------------------------------------------------------------|
@@ -391,9 +405,9 @@ addresses the recording's frames.
 ## Emitting a new assembled column
 
 The `DatasetColumn` group that a column joins names the one sub-assembler that emits it. `time_us` and `elapsed_minutes`
-are the exception, coming from the fluorescence assembly for experiment sessions and from the behavior assembly for
-training sessions. The member declaration, its `_COLUMN_DESCRIPTIONS` entry, and the rebuild a new column forces on
-datasets already defined belong to `/mesoscope-vr-processing-schema`, and this table serves that skill's third touch.
+are the exception, coming from the fluorescence assembly for a session with imaging and from the behavior assembly
+otherwise. The member declaration, its `_COLUMN_DESCRIPTIONS` entry, and the rebuild a new column forces on datasets
+already defined belong to `/mesoscope-vr-processing-schema`, and this table serves that skill's third touch.
 
 | `DatasetColumn` group       | Sub-assembler                                      | Where the value is emitted                                                              |
 |-----------------------------|----------------------------------------------------|-----------------------------------------------------------------------------------------|
@@ -415,8 +429,8 @@ live in [`references/column-emission.md`](references/column-emission.md).
 |-------------------------|------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
 | `ValueError`            | `forging.py`                                   | The session type is neither the experiment type nor a member of `_TRAINING_SESSION_TYPES`                       |
 | `FileNotFoundError`     | `experiment_dataset.py`, `training_dataset.py` | The processed microcontroller-data or runtime-data directory does not exist                                     |
-| `FileNotFoundError`     | `experiment_dataset.py`                        | The single-recording cindra output directory does not exist                                                     |
-| `FileNotFoundError`     | `video_dataset.py`                             | No camera clock qualifies as the training reference clock                                                       |
+| `FileNotFoundError`     | `experiment_dataset.py`                        | The single-recording cindra output directory of an experiment session with imaging does not exist               |
+| `FileNotFoundError`     | `video_dataset.py`                             | No camera clock qualifies as the reference clock of a session without imaging                                   |
 | `FileNotFoundError`     | `behavior_dataset.py`                          | The hardware state YAML, or the valve, lick, or system-state feather, is missing                                |
 | `ValueError`            | `behavior_dataset.py`                          | The hardware state is missing `system_state_codes`, or `minimum_brake_strength` when brake data is present      |
 | `InvalidOperationError` | `behavior_dataset.py`                          | The system-state feather carries a code absent from the `system_state_codes` mapping                            |
@@ -454,7 +468,7 @@ that applies it belong to `assets:datasets`.
 | `forging:processing-results`           | Owns the agnostic forged-dataset layout and the tracker artifacts around this stage          |
 | `forging:dataset-definition`           | Composes a dataset from filtered sessions and owns the gate that reads the admission mapping |
 | `assets:datasets`                      | Owns the `DatasetData` marker, the dataset layout, and the seven slsa dataset tools          |
-| `/mesoscope-vr-fluorescence-alignment` | Produces the fluorescence sub-dataset and the experiment path's reference clock              |
+| `/mesoscope-vr-fluorescence-alignment` | Produces the fluorescence sub-dataset and the reference clock of a session with imaging      |
 | `/mesoscope-vr-video-tracking`         | Owns the video sub-dataset, the camera clock resolver, and the pupil columns                 |
 | `/mesoscope-vr-trial-decomposition`    | Produces the `trial` / `cue` / `vr_trigger_zone` feathers consumed by the runtime assembly   |
 | `/mesoscope-vr-module-parsing`         | Produces the per-module behavior feathers consumed by the behavior assembly                  |
@@ -473,13 +487,16 @@ Tool-settled (run `rg -n '.{121,}' <file>` and `wc -l <file>`):
 
 Assembly claims:
 - [ ] The entry point is named as assemble_mesoscope_session, and both routed branches match forging.py
-- [ ] The experiment path is stated as four sub-datasets, with behavior, runtime, and video in one thread pool and
-      the fluorescence sub-dataset assembled first and alone
+- [ ] The experiment path is stated as four sub-datasets for a session with imaging, with behavior, runtime, and
+      video in one thread pool and the fluorescence sub-dataset assembled first and alone
+- [ ] An experiment session without imaging is stated as handed to _assemble_behavior_experiment_dataset, which
+      stacks behavior, runtime, and video on the slowest camera clock, then masks and clips, reading no cindra output
 - [ ] The training path is stated as behavior plus video on the slowest camera clock, with no runtime sub-dataset
       and no masking
-- [ ] drop_time_columns is stated as True on the experiment path and False on the training path
-- [ ] MESOSCOPE_ADMISSION_PIPELINES is quoted with its three mapped session types, and window checking is stated
-      as absent from the mapping
+- [ ] drop_time_columns is stated as True for an experiment session with imaging, and False on the branch for a
+      session without imaging and on the training path
+- [ ] MESOSCOPE_ADMISSION_PIPELINES is quoted with its three mapped session types, window checking is stated as
+      absent from the mapping, and TWO_PHOTON is stated as dropped for an experiment session without imaging
 - [ ] Every resampling claim (is_discrete True/False, window summary, source vs reference, distance vs time)
       matches behavior_dataset.py, runtime_dataset.py, and frame_windows.py
 - [ ] Running-speed window stated as 100 ms (_RUNNING_SPEED_WINDOW_US = 100_000 us) over original encoder samples

@@ -105,16 +105,16 @@ the forging pipeline produces. Each member's value is the column name exactly as
 compare equal to the raw column strings. The source declares fifty members in five comment-delimited groups, one group
 per emitting assembly stage.
 
-| # | Group                       | Members | Emitting assembly stage                                                 |
-|---|-----------------------------|---------|-------------------------------------------------------------------------|
-| 1 | Behavior alignment          | 11      | Behavior assembly, except the two time columns on mesoscope experiments |
-| 2 | Runtime and experiment      | 7       | Runtime assembly                                                        |
-| 3 | cindra fluorescence         | 9       | Fluorescence assembly                                                   |
-| 4 | Video motion energy         | 4       | Video assembly                                                          |
-| 5 | Pupil tracking, face camera | 19      | Video assembly, from the face-camera pupil feather                      |
+| # | Group                       | Members | Emitting assembly stage                                                |
+|---|-----------------------------|---------|------------------------------------------------------------------------|
+| 1 | Behavior alignment          | 11      | Behavior assembly, except the time columns of experiments with imaging |
+| 2 | Runtime and experiment      | 7       | Runtime assembly                                                       |
+| 3 | cindra fluorescence         | 9       | Fluorescence assembly                                                  |
+| 4 | Video motion energy         | 4       | Video assembly                                                         |
+| 5 | Pupil tracking, face camera | 19      | Video assembly, from the face-camera pupil feather                     |
 
-`TIME_US` and `ELAPSED_MINUTES` are grouped with the behavior columns but sourced per session type. They come from the
-fluorescence assembly for mesoscope experiment sessions and from the behavior assembly for training sessions.
+`TIME_US` and `ELAPSED_MINUTES` are grouped with the behavior columns but sourced per session. They come from the
+fluorescence assembly for an experiment session with imaging and from the behavior assembly otherwise.
 
 ### Group 1: behavior alignment columns
 
@@ -211,7 +211,7 @@ first confirm the column exists in the loaded frame. The `DatasetColumn` class d
 |----------------------------------------------------------------------------|-------------------------------------------------------------|
 | `TIME_US`, `ELAPSED_MINUTES`, `LICK`, `WATER_UL`, `REWARD`, `SYSTEM_STATE` | Present in every forged session                             |
 | `TRIAL`, `TRIAL_TYPE`, `CUE`, `IN_TRIGGER_ZONE`, `RUNTIME_STATE`           | Mesoscope experiment sessions only                          |
-| `FRAME` and every `SINGLE_DAY_*` and `MULTI_DAY_*` member                  | Mesoscope experiment sessions only                          |
+| `FRAME` and every `SINGLE_DAY_*` and `MULTI_DAY_*` member                  | Mesoscope experiment sessions with imaging only             |
 | `BRAKE`, `SCREENS`                                                         | Mesoscope experiment sessions only                          |
 | `REINFORCING_GUIDED`, `AVERSIVE_GUIDED`                                    | Only when the corresponding guidance events were recorded   |
 | `TORQUE_N_CM`                                                              | Absent for run training                                     |

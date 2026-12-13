@@ -173,10 +173,10 @@ session's outstanding rows with no animal until the next pipeline run realigns t
 
 A session joins a dataset only once its acquisition system reports a success for every pipeline the session's type
 requires. The requirement set is resolved through `registries.resolve_forging_admission_pipelines`, so it is a property
-of the system that recorded the session rather than of the dataset. Every pipeline resolves its own job universe from
-the manifests written at acquisition, so a tracker reporting every job as succeeded already accounts for every source
-the session recorded. A pipeline whose tracker is missing or holds no jobs counts as not run, because a pipeline that
-resolved jobs records them before dispatching any.
+of the system that recorded the session. Only a session that recorded imaging requires the two-photon pipeline. Every
+pipeline resolves its own job universe from the manifests written at acquisition, so a tracker reporting every job as
+succeeded already accounts for every source the session recorded. A pipeline whose tracker is missing or holds no jobs
+counts as not run, because a pipeline that resolved jobs records them before dispatching any.
 
 The gate runs on every session, at creation and at extension alike, and before any part of the hierarchy is built:
 
@@ -185,8 +185,9 @@ The gate runs on every session, at creation and at extension alike, and before a
 - A session with an outstanding pipeline is rejected, and the error names every outstanding pipeline alongside its
   state. A pipeline that recorded nothing reads `not_started`, and a partly finished one reads the partial-state shape
   `<unfinished> of <total> job(s) not succeeded`, which counts scheduled, running, and failed jobs alike.
-- Every session must share the first session's session type and acquisition system, and an extension must match the
-  ones the dataset already records. Split a mixed batch by session type or by acquisition system.
+- Every session must share the first session's session type and acquisition system, and an extension must match the ones
+  the dataset already records. Split a mixed batch by session type or by acquisition system. An animal mixing sessions
+  with and without imaging is rejected, since cells are tracked across all of its sessions.
 
 `/processing-input-format` documents what each admission-gating pipeline consumes, and `/project-state` reports which
 sessions have cleared their pipelines across a whole project.
@@ -439,6 +440,7 @@ per-animal configurations, and undoing that means deleting and rebuilding it.
 | `... the following are outstanding: {...}`                                      | Process the session through the named pipelines                                 |
 | `All sessions in a dataset must share the same session type ...`                | Split the batch by session type                                                 |
 | `All sessions in a dataset must be acquired by the same acquisition system ...` | Split the batch by acquisition system                                           |
+| `... must either all record imaging or all record none ...`                     | Define the sessions with and without imaging as separate datasets               |
 | `Sessions absent from the dataset were provided for the animal(s) ...`          | Name those animals in `recreate_animals`                                        |
 | `... force_recreate and recreate_animals ... are mutually exclusive ...`        | Choose one, prefer `recreate_animals`                                           |
 | `Rebuilding an animal requires an existing dataset ...`                         | Drop `recreate_animals` for a first definition                                  |

@@ -11,8 +11,8 @@ user-invocable: false
 # Mesoscope-VR fluorescence alignment
 
 Documents how the Mesoscope-VR dataset-forging pipeline aligns two-photon fluorescence frames to the
-microcontroller-logged frame-acquisition TTL pulses, building the frame-indexed reference clock onto which the
-experiment session assembly resamples every other stream.
+microcontroller-logged frame-acquisition TTL pulses, building the frame-indexed reference clock onto which the assembly
+of an experiment session with imaging resamples every other stream.
 
 This is the concrete Mesoscope-VR instance of the agnostic processing-stage seam owned by the forging plugin. The
 alignment consumes upstream cindra single-recording and multi-recording fluorescence outputs and the microcontroller
@@ -45,7 +45,7 @@ session `data.feather`.
   `cindra:single-recording-processing` and `cindra:multi-recording-processing`. Their output formats are owned by
   `cindra:single-recording-results` and `cindra:multi-recording-results`.
 - The pipeline that materializes those cindra outputs inside a session. Owned by `forging:processing-input-format`.
-- Stacking the sub-datasets into the session `data.feather`, and the training-session reference clock. Owned by
+- Stacking the sub-datasets into the session `data.feather`, and the slowest-camera reference clock. Owned by
   `/mesoscope-vr-dataset-assembly`.
 - The forged column roster and the per-column descriptions. Owned by `/mesoscope-vr-processing-schema`.
 - The agnostic forged-output layout on disk. Owned by `forging:processing-results`.
@@ -61,16 +61,16 @@ prepare-then-execute batch model, and the worker-budget concurrency contract (se
 This skill documents only the Mesoscope-VR-specific content of the fluorescence sub-assembly, the alignment algorithm
 and its constants, not the orchestration that schedules it.
 
-`assemble_cindra_dataset` in `mesoscope_vr/two_photon_dataset.py` is a sub-assembler rather than the stage entry point.
-The stage entry point is `assemble_mesoscope_session` in `mesoscope_vr/forging.py`, which dispatches an experiment
-session to `assemble_experiment_dataset` in `mesoscope_vr/experiment_dataset.py`. That entry point reaches the agnostic
-pipeline through the `_FORGING_ASSEMBLY_REGISTRY` seam in `sollertia_forgery.registries`, read by
-`resolve_forging_assembly_worker`, and the donation filling that seam is owned by `/mesoscope-vr-dataset-assembly`.
-`assemble_experiment_dataset` runs this sub-assembly first and takes `fluorescence_data["time_us"].to_numpy()` as the
-`reference_time` handed to the behavior, runtime, and video sub-assemblies.
+`assemble_cindra_dataset` in `mesoscope_vr/two_photon_dataset.py` is a sub-assembler. The stage entry point is
+`assemble_mesoscope_session` in `mesoscope_vr/forging.py`, which dispatches an experiment session to
+`assemble_experiment_dataset` in `mesoscope_vr/experiment_dataset.py`. That entry point reaches the agnostic pipeline
+through the `_FORGING_ASSEMBLY_REGISTRY` seam in `sollertia_forgery.registries`, read by
+`resolve_forging_assembly_worker`, and the donation filling that seam is owned by `/mesoscope-vr-dataset-assembly`. For
+a session with imaging, `assemble_experiment_dataset` runs this sub-assembly first and takes
+`fluorescence_data["time_us"].to_numpy()` as the `reference_time` handed to the behavior, runtime, and video
+sub-assemblies.
 
-Training sessions carry no fluorescence sub-dataset at all. `assemble_training_dataset` resolves its reference clock
-from `resolve_slowest_camera_clock` in `mesoscope_vr/video_dataset.py` instead.
+Training sessions and experiment sessions without imaging carry no fluorescence sub-dataset.
 
 `assemble_cindra_dataset` takes four directory paths and returns a single Polars DataFrame:
 
@@ -397,5 +397,5 @@ Outputs and boundaries:
 - [ ] Cell mask is classification[:, 0] == 1, applied to the single-day sources alone
 - [ ] The eight sources cited by RecordingArrays and DatasetColumn member, never by cindra filename
 - [ ] assemble_cindra_dataset described as a sub-assembler called by assemble_experiment_dataset
-- [ ] Training sessions stated to carry no fluorescence sub-dataset
+- [ ] Training sessions and experiment sessions without imaging stated to carry no fluorescence sub-dataset
 ```

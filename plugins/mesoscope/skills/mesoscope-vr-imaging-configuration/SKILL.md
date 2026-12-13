@@ -72,19 +72,21 @@ session or dataset records, then calls it.
 `locate_two_photon_data(session)` returns `session.system_raw_data.mesoscope_data_path`, the session's
 `raw_data/mesoscope_data` directory resolved by shared-assets' own builder. It checks nothing and raises nothing,
 because a session that acquired no two-photon data still names the path it would have used. The two-photon pipeline
-screens the directory itself and hands the resolved path to cindra as `file_io.data_path`.
+screens the directory itself and hands the resolved path to cindra as `file_io.data_path`. Admission, assembly, and
+assembly sizing treat a session as one that recorded no imaging when cindra resolves no recording from this directory or
+from the session's cindra output.
 
 ---
 
 ## Cross-recording session types
 
 `MESOSCOPE_MULTI_RECORDING_SESSION_TYPES` is `frozenset({SessionTypes.MESOSCOPE_EXPERIMENT})`, a single member.
-Cross-recording cell tracking needs calcium imaging, which only an experiment session records, so every other session
+Cross-recording cell tracking needs calcium imaging, which only an experiment session can record, so every other session
 type resolves no multi-recording configuration.
 
-The frozenset and `resolve_multi_recording_configuration` answer the same question by different means. The resolver
-needs a loaded session and therefore that session's source data, while the frozenset needs only a recorded session type.
-The forging pipeline reads the answer from the dataset itself, through
+The frozenset needs only a recorded session type, and it names the type whose sessions may be tracked.
+`resolve_multi_recording_configuration` decides for one session, so it needs that session loaded and therefore its
+source data. The forging pipeline reads the frozenset's answer from the dataset itself, through
 `SessionTypes(dataset.session_type) in resolve_multi_recording_session_types(...)`, so a dataset keeps growing while
 part of its source data lives elsewhere.
 
@@ -217,11 +219,13 @@ parameter bundle. The two-photon pipeline reaches it through
 `resolve_single_recording_configuration_resolver(system=session.acquisition_system)`, applies the two deploy-time
 paths and the progress-bar preference, and materializes the result into the session's cindra directory.
 
-`resolve_multi_recording_configuration(session)` returns `MultiRecordingConfiguration | None`. It returns `None`
-before any file is read whenever `session.session_type` is not `SessionTypes.MESOSCOPE_EXPERIMENT`, so a training
-session never touches its surgery metadata and never raises for a genotype the registry does not recognize. The
-forging pipeline calls the resolver once per animal, with `animal_sessions[0]`, the animal's first dataset session,
-and skips the whole animal when the call returns `None`.
+`resolve_multi_recording_configuration(session)` returns `MultiRecordingConfiguration | None`. It returns `None` before
+any file is read whenever `session.session_type` is not `SessionTypes.MESOSCOPE_EXPERIMENT`, so a training session never
+touches its surgery metadata and never raises for a genotype the registry does not recognize. It also returns `None` for
+an experiment session when cindra resolves no recording from the session's cindra output or the `locate_two_photon_data`
+directory. The forging pipeline calls the resolver once per animal, with `animal_sessions[0]`, the animal's first
+dataset session, and skips the whole animal when the call returns `None`. `forging:dataset-definition` refuses an animal
+holding experiment sessions both with and without imaging, so that first session speaks for every session of the animal.
 
 Both resolvers raise the same two errors when they do read. `FileNotFoundError` for a missing surgery metadata file,
 and `ValueError` for a genotype that no registry key matches. Both surface through `console.error`.
@@ -260,7 +264,8 @@ Registry seams:
 - [ ] locate_two_photon_data resolves raw_data/mesoscope_data and reaches callers through _TWO_PHOTON_DATA_REGISTRY
 - [ ] Both configuration resolvers reach the agnostic pipelines through _CINDRA_CONFIGURATION_REGISTRY
 - [ ] MESOSCOPE_MULTI_RECORDING_SESSION_TYPES holds SessionTypes.MESOSCOPE_EXPERIMENT and nothing else
-- [ ] resolve_multi_recording_configuration returns None for every session type other than mesoscope experiment
+- [ ] resolve_multi_recording_configuration returns None for every session type other than mesoscope experiment,
+      and for an experiment session from which cindra resolves no recording
 
 Indicator resolution:
 - [ ] The genotype was read from the subject.genotype field of the session's raw_data/surgery_metadata.yaml
